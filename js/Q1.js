@@ -1,13 +1,22 @@
 (async function () {
+  try {
+    // Thử load file CSV
     const rawData = await d3.csv("../data/data_ggsheet.csv", d => ({
       maHang: d["Mã mặt hàng"],
       tenHang: d["Tên mặt hàng"],
-      maNhom: d["Mã nhóm hàng"],   // đổi đúng tên cột
-      tenNhom: d["Tên nhóm hàng"], // đổi đúng tên cột
+      maNhom: d["Mã nhóm hàng"],
+      tenNhom: d["Tên nhóm hàng"],
       sl: +d["SL"],
       thanhtien: +d["Thành tiền"]
     }));
-  
+
+    console.log("✅ Raw data loaded:", rawData);
+
+    if (!rawData || rawData.length === 0) {
+      console.error("⚠️ CSV không có dữ liệu hoặc không load được.");
+      return;
+    }
+
     // Gom nhóm theo mã hàng
     const agg = d3.rollups(
       rawData,
@@ -21,47 +30,47 @@
       }),
       d => d.maHang
     ).map(([_, val]) => val);
-  
+
     // Sắp xếp giảm dần theo doanh số
     agg.sort((a, b) => d3.descending(a.thanhtien, b.thanhtien));
-  
+
     const margin = { top: 50, right: 220, bottom: 60, left: 300 };
     const svgWidth = 1100, svgHeight = 650;
     const width = svgWidth - margin.left - margin.right;
     const height = svgHeight - margin.top - margin.bottom;
-  
+
     const svg = d3.select("#chart")
       .attr("width", svgWidth)
       .attr("height", svgHeight)
       .append("g")
       .attr("transform", `translate(${margin.left},${margin.top})`);
-  
+
     // Scale
     const x = d3.scaleLinear()
       .domain([0, d3.max(agg, d => d.thanhtien)]).nice()
       .range([0, width]);
-  
+
     const y = d3.scaleBand()
       .domain(agg.map(d => `[${d.maHang}] ${d.tenHang}`))
       .range([0, height])
       .padding(0.2);
-  
+
     const color = d3.scaleOrdinal(d3.schemeTableau10)
       .domain([...new Set(agg.map(d => `[${d.maNhom}] ${d.tenNhom}`))]);
-  
+
     // Axes
     svg.append("g")
       .call(d3.axisLeft(y).tickSize(0).tickPadding(6));
-  
+
     svg.append("g")
       .attr("transform", `translate(0,${height})`)
       .call(d3.axisBottom(x).ticks(10).tickFormat(d3.format(".2s")));
-  
+
     // Tooltip
     const tooltip = d3.select("body").append("div")
       .attr("class", "tooltip")
       .style("opacity", 0);
-  
+
     // Bars
     svg.selectAll("rect")
       .data(agg)
@@ -90,8 +99,8 @@
       .on("mouseout", function () {
         tooltip.transition().duration(300).style("opacity", 0);
       });
-  
-    // Label giá trị trên bar (hiển thị Triệu VND)
+
+    // Label giá trị trên bar
     svg.selectAll(".label")
       .data(agg)
       .enter()
@@ -102,28 +111,28 @@
       .text(d => `${Math.round(d.thanhtien / 1e6)} Triệu VND`)
       .style("font-size", "12px")
       .style("fill", "#111827");
-  
+
     // Legend
     const legend = svg.append("g")
       .attr("transform", `translate(${width + 40}, 0)`);
-  
+
     const groups = color.domain();
     groups.forEach((g, i) => {
       const row = legend.append("g")
         .attr("transform", `translate(0, ${i * 22})`);
-  
+
       row.append("rect")
         .attr("width", 15)
         .attr("height", 15)
         .attr("fill", color(g));
-  
+
       row.append("text")
         .attr("x", 22)
         .attr("y", 12)
         .text(g)
         .style("font-size", "13px");
     });
-  
+
     // Title
     svg.append("text")
       .attr("x", width / 2)
@@ -133,6 +142,8 @@
       .style("fill", "#1f2937")
       .style("font-weight", "bold")
       .text("Doanh số bán hàng theo mặt hàng");
-  
-  })();
-  
+
+  } catch (err) {
+    console.error("❌ Lỗi khi load hoặc vẽ dữ liệu:", err);
+  }
+})();
